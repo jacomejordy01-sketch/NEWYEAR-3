@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Que algo hermoso te encuentre — May</title>
+
+  <!-- Google Fonts con soporte completo para español (áéíóúñ¿¡) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --sky-top: #040712;
+      --sky-mid: #060c1d;
+      --sky-low: #081126;
+
+      --moon-dark: #1e6b7b;
+      --moon-base: #2a8393;
+      --moon-mid: #3a98a8;
+      --moon-glow: #7df9ff;
+
+      --cobalt-deep: #0d2ca8;
+      --cobalt-mid: #1037e8;
+      --cobalt-bright: #1d4ed8;
+
+      --soul-cyan: #38e8ff;
+      --ice-white: #eef5ff;
+      --leaf-3: #38e8ff;
+      --leaf-4: #7df9ff;
+      --gold-soft: #ffe89e;
+
+      --font-pixel: 'Pixelify Sans', monospace;
+      --font-micro: 'Silkscreen', monospace;
+      --font-serif: 'Cormorant Garamond', Georgia, serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--sky-top);
+      color: var(--ice-white);
+      font-family: var(--font-pixel);
+      overflow: hidden;
+      overscroll-behavior: none;
+      user-select: none;
+    }
+
+    /* Canvas único pixel-art nítido con efecto rack-focus inicial */
+    #world-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      transition: filter 2.8s cubic-bezier(0.22, 1, 0.36, 1);
+      filter: blur(8px) brightness(0.9);
+      touch-action: none;
+      cursor: default;
+    }
+    #world-canvas.focused {
+      filter: blur(0px) brightness(1);
+    }
+
+    /* Grano mate sutil atmosférico */
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0.045;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      mix-blend-mode: screen;
+    }
+
+    /* HUD superior minimalista */
+    .hud-top {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 30;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+    .pixel-pill {
+      appearance: none;
+      background: rgba(4, 7, 18, 0.65);
+      color: var(--ice-white);
+      border: 1.5px solid rgba(125, 249, 255, 0.36);
+      box-shadow:
+        0 0 0 1.5px rgba(4, 7, 18, 0.85),
+        inset 0 1px 0 rgba(125, 249, 255, 0.16),
+        0 6px 18px rgba(1, 3, 13, 0.52);
+      padding: 6px 10px;
+      font-family: var(--font-pixel);
+      font-size: 13px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 2px;
+    }
+    .pixel-pill:hover {
+      border-color: var(--leaf-4);
+      background: rgba(16, 55, 232, 0.35);
+      transform: translateY(-1px);
+    }
+    .pixel-pill.active {
+      background: rgba(16, 55, 232, 0.68);
+      border-color: var(--leaf-4);
+      box-shadow: 0 0 0 1.5px rgba(4, 7, 18, 0.9), 0 0 14px rgba(56, 232, 255, 0.42);
+    }
+    .pixel-counter {
+      font-family: var(--font-micro);
+      font-size: 10.5px;
+      color: var(--leaf-4);
+      cursor: default;
+    }
+
+    /* Botón/indicador único e interactivo junto a la luna: EXACTAMENTE "Toca la luna" */
+    .moon-hint-btn {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      appearance: none;
+      background: rgba(4, 7, 18, 0.32);
+      border: 1px solid rgba(125, 249, 255, 0.42);
+      color: var(--moon-glow);
+      font-family: var(--font-pixel);
+      font-size: clamp(0.88rem, 2.2vw, 1.02rem);
+      letter-spacing: 0.04em;
+      padding: 4px 12px;
+      border-radius: 2px;
+      cursor: pointer;
+      text-shadow: 0 2px 10px rgba(4, 7, 18, 0.95), 0 0 12px rgba(56, 232, 255, 0.72);
+      box-shadow: 0 0 14px rgba(56, 232, 255, 0.16);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.55s ease, background 0.2s ease, border-color 0.2s ease;
+      animation: peekFloat 2.8s ease-in-out infinite;
+      white-space: nowrap;
+    }
+    .moon-hint-btn.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .moon-hint-btn:hover {
+      background: rgba(16, 55, 232, 0.35);
+      border-color: var(--leaf-4);
+    }
+    @keyframes peekFloat {
+      0%, 100% { transform: translate(-50%, 0); opacity: 0.78; }
+      50% { transform: translate(-50%, -4px); opacity: 1; }
+    }
+
+    /* Capas narrativas por escena (Index limpio sin títulos gigantes) */
+    .scene-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 20px;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .scene-overlay.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Escena 0 y 1: frase sutil "Feliz y próspero año nuevo" en la zona media-superior libre */
+    #overlay-scene-0 {
+      justify-content: flex-start;
+      padding-top: max(128px, 23vh);
+    }
+    .subtle-greeting {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(0.88rem, 2vw, 1.18rem);
+      letter-spacing: 0.16em;
+      line-height: 1.4;
+      color: var(--ice-white);
+      text-shadow:
+        0 2px 10px rgba(4, 7, 18, 0.92),
+        0 0 18px rgba(56, 232, 255, 0.42),
+        0 0 32px rgba(16, 55, 232, 0.28);
+      max-width: 90vw;
+      opacity: 0.92;
+    }
+    .subtle-subtitle {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(0.72rem, 1.4vw, 0.9rem);
+      letter-spacing: 0.08em;
+      line-height: 1.45;
+      color: rgba(210, 232, 255, 0.82);
+      text-shadow:
+        0 2px 10px rgba(4, 7, 18, 0.94),
+        0 0 14px rgba(56, 232, 255, 0.28);
+      max-width: min(88vw, 480px);
+      margin-top: 6px;
+    }
+
+    #overlay-scene-1 {
+      justify-content: flex-start;
+      padding-top: max(128px, 23vh);
+    }
+    .micro-tip {
+      font-family: var(--font-micro);
+      font-size: 9px;
+      color: rgba(125, 249, 255, 0.8);
+      letter-spacing: 0.06em;
+      margin-top: 12px;
+      text-shadow: 0 1px 8px rgba(4, 7, 18, 0.95);
+    }
+
+    #overlay-scene-2 {
+      justify-content: flex-end;
+      padding-bottom: max(68px, 12vh);
+    }
+    .sky-controls {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Mini globo / tooltip pixelado para los gatitos */
+    .cat-bubble {
+      position: fixed;
+      z-index: 45;
+      pointer-events: none;
+      max-width: 240px;
+      background: rgba(4, 7, 18, 0.92);
+      color: var(--ice-white);
+      border: 2px solid var(--leaf-4);
+      border-radius: 2px;
+      box-shadow:
+        0 0 0 2px #040712,
+        0 8px 24px rgba(1, 3, 13, 0.8);
+      padding: 7px 11px;
+      font-family: var(--font-pixel);
+      font-size: 13px;
+      line-height: 1.3;
+      text-align: center;
+      transform: translate(-50%, -100%) scale(0.9);
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .cat-bubble::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -7px;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-top: 7px solid var(--leaf-4);
+    }
+    .cat-bubble.show {
+      opacity: 1;
+      transform: translate(-50%, -100%) scale(1);
+    }
+
+    /* Toast logro de Minecraft */
+    .mc-toast {
+      position: fixed;
+      top: max(62px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      background: #0c1733;
+      border: 2.5px solid #38e8ff;
+      border-radius: 2px;
+      box-shadow: 0 0 0 3px #040712, 0 10px 28px rgba(1, 3, 13, 0.85);
+      padding: 10px 14px;
+      min-width: 225px;
+      max-width: 300px;
+      transform: translateX(130%);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .mc-toast.show { transform: translateX(0); }
+    .mc-toast-icon {
+      width: 34px;
+      height: 34px;
+      background: rgba(16, 55, 232, 0.45);
+      border: 2px solid var(--leaf-3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .mc-toast-title {
+      font-family: var(--font-micro);
+      font-size: 9.5px;
+      color: var(--gold-soft);
+      margin-bottom: 2px;
+    }
+    .mc-toast-sub {
+      font-family: var(--font-pixel);
+      font-size: 13.5px;
+      color: var(--ice-white);
+      line-height: 1.15;
+    }
+
+    /* Modales */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(4, 7, 18, 0.74);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease;
+    }
+    .modal-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .cobalt-note-card {
+      position: relative;
+      width: 100%;
+      max-width: 470px;
+      background: linear-gradient(135deg, var(--cobalt-bright) 0%, var(--cobalt-mid) 55%, var(--cobalt-deep) 100%);
+      border: 3px solid var(--leaf-4);
+      border-radius: 3px;
+      box-shadow: 0 0 0 4px #040712, 0 0 46px rgba(29, 78, 216, 0.58);
+      padding: 26px 22px 18px;
+      color: var(--ice-white);
+      transform-origin: center center;
+      transform: scale(0.28, 0.65);
+      opacity: 0;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+      overflow: hidden;
+    }
+    .modal-backdrop.open .cobalt-note-card { transform: scale(1, 1); opacity: 1; }
+    .cobalt-note-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      background: linear-gradient(to bottom, rgba(255,255,255,0.08), rgba(255,255,255,0.24) 28%, rgba(4,7,18,0.28) 50%, rgba(255,255,255,0.18) 72%, rgba(255,255,255,0.08));
+      pointer-events: none;
+    }
+    .corner-spark {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      background: var(--leaf-4);
+      box-shadow: 0 0 8px var(--leaf-4);
+      pointer-events: none;
+    }
+    .corner-spark.tl { top: 8px; left: 8px; }
+    .corner-spark.tr { top: 8px; right: 8px; }
+    .corner-spark.bl { bottom: 8px; left: 8px; }
+    .corner-spark.br { bottom: 8px; right: 8px; }
+
+    .note-header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+    .note-icon-box {
+      width: 50px;
+      height: 50px;
+      background: rgba(4, 7, 18, 0.28);
+      border: 2px solid rgba(125, 249, 255, 0.75);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .note-meta-tag {
+      font-family: var(--font-micro);
+      font-size: 10.5px;
+      color: var(--leaf-4);
+      letter-spacing: 0.08em;
+    }
+    .note-title {
+      font-family: var(--font-pixel);
+      font-size: clamp(1.3rem, 4vw, 1.6rem);
+      font-weight: 700;
+      text-align: center;
+      color: var(--ice-white);
+    }
+    .note-body {
+      position: relative;
+      z-index: 2;
+      font-family: var(--font-pixel);
+      font-size: clamp(1.06rem, 3.2vw, 1.22rem);
+      line-height: 1.56;
+      text-align: center;
+      color: #f2f7ff;
+      margin: 12px 0 20px;
+    }
+    .note-actions {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .note-seal {
+      position: relative;
+      z-index: 2;
+      margin-top: 14px;
+      text-align: center;
+      font-family: var(--font-micro);
+      font-size: 9px;
+      letter-spacing: 0.18em;
+      color: rgba(125, 249, 255, 0.72);
+    }
+
+    .gui-btn {
+      appearance: none;
+      background: rgba(4, 7, 18, 0.38);
+      color: var(--ice-white);
+      border: 2px solid rgba(125, 249, 255, 0.65);
+      border-radius: 2px;
+      padding: 8px 14px;
+      font-family: var(--font-pixel);
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+    .gui-btn:hover { background: rgba(255, 255, 255, 0.2); transform: translateY(-1px); }
+    .gui-btn.primary {
+      background: var(--ice-white);
+      color: var(--cobalt-deep);
+      border-color: var(--ice-white);
+      font-weight: 700;
+    }
+    .gui-btn.primary:hover { background: var(--leaf-4); border-color: var(--leaf-4); }
+
+    /* Modal Carta de la Luna */
+    .moon-book-card {
+      position: relative;
+      width: 100%;
+      max-width: 650px;
+      max-height: 86dvh;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, #06102d 0%, #040a21 55%, #071336 100%);
+      border: 3px solid var(--moon-mid);
+      border-radius: 3px;
+      box-shadow: 0 0 0 4px #040712, 0 0 56px rgba(58, 152, 168, 0.42);
+      padding: 22px 20px 18px;
+      transform: scale(0.92) translateY(18px);
+      opacity: 0;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+    .modal-backdrop.open .moon-book-card { transform: scale(1) translateY(0); opacity: 1; }
+    .book-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1.5px solid rgba(125, 249, 255, 0.25);
+    }
+    .book-header-icons { display: flex; align-items: center; gap: 9px; }
+    .book-year-badge {
+      font-family: var(--font-micro);
+      font-size: 10.5px;
+      color: var(--moon-glow);
+      background: rgba(30, 107, 123, 0.35);
+      border: 1px solid var(--moon-mid);
+      padding: 4px 8px;
+    }
+    .book-title {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 600;
+      font-size: clamp(1.65rem, 4.8vw, 2.3rem);
+      text-align: center;
+      color: var(--ice-white);
+      text-shadow: 0 2px 0 #0d2ca8, 0 0 18px rgba(125, 249, 255, 0.48);
+      margin-bottom: 14px;
+    }
+    .book-scroll {
+      overflow-y: auto;
+      padding-right: 6px;
+      margin-bottom: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--moon-mid) rgba(255, 255, 255, 0.05);
+    }
+    .book-scroll::-webkit-scrollbar { width: 6px; }
+    .book-scroll::-webkit-scrollbar-thumb { background: var(--moon-mid); }
+    .book-paragraph {
+      font-family: var(--font-pixel);
+      font-size: clamp(16.5px, 2.6vw, 18px);
+      line-height: 1.72;
+      color: #eef4ff;
+      margin-bottom: 14px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+    .book-paragraph.visible { opacity: 1; transform: translateY(0); }
+    .moon-book-card.classic-font .book-paragraph {
+      font-family: var(--font-serif);
+      font-size: clamp(19px, 3vw, 22px);
+      line-height: 1.62;
+    }
+    .book-highlight { color: var(--leaf-4); font-weight: 600; }
+    .book-signature {
+      font-family: var(--font-micro);
+      font-size: 11px;
+      color: var(--moon-glow);
+      text-align: right;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(125, 249, 255, 0.3);
+      letter-spacing: 0.08em;
+      line-height: 1.6;
+    }
+
+    /* Marca de agua exacta en la esquina inferior izquierda */
+    .watermark-wrap {
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .watermark-tooltip {
+      background: rgba(4, 7, 18, 0.92);
+      color: var(--leaf-4);
+      border: 2px solid rgba(56, 232, 255, 0.6);
+      box-shadow: 0 0 0 2px #040712, 0 8px 24px rgba(1, 3, 13, 0.72);
+      padding: 6px 11px;
+      font-family: var(--font-pixel);
+      font-size: 12.5px;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    .watermark-tooltip.show { opacity: 1; transform: translateY(0); }
+
+    .watermark-badge {
+      pointer-events: auto;
+      appearance: none;
+      background: rgba(4, 7, 18, 0.45);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      border: 1px solid rgba(125, 249, 255, 0.34);
+      box-shadow: 0 0 0 1px rgba(4, 7, 18, 0.65), 0 6px 18px rgba(1, 3, 13, 0.45);
+      padding: 7px 13px 6px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      opacity: 0.78;
+      clip-path: polygon(
+        4px 0%, calc(100% - 4px) 0%,
+        100% 4px, 100% calc(100% - 4px),
+        calc(100% - 4px) 100%, 4px 100%,
+        0% calc(100% - 4px), 0% 4px
+      );
+      transition: opacity 0.25s ease, transform 0.2s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+    .watermark-badge:hover {
+      opacity: 1;
+      background: rgba(13, 44, 168, 0.62);
+      border-color: rgba(125, 249, 255, 0.9);
+      transform: translateY(-2px);
+    }
+    .wm-main { display: inline-flex; align-items: center; gap: 6px; line-height: 1; }
+    .wm-serif { font-family: var(--font-serif); font-style: italic; font-size: 14px; color: rgba(232, 241, 255, 0.85); }
+    .wm-name-jj { font-family: var(--font-micro); font-size: 11px; font-weight: 700; color: var(--leaf-4); letter-spacing: 0.08em; }
+    .wm-name-may { font-family: var(--font-pixel); font-size: 14.5px; font-weight: 600; color: var(--ice-white); letter-spacing: 0.04em; }
+    .wm-spark { display: inline-flex; animation: wmPulse 2.6s ease-in-out infinite; }
+    @keyframes wmPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(56, 232, 255, 0.55)); }
+      50% { transform: scale(1.22); filter: drop-shadow(0 0 9px rgba(125, 249, 255, 0.95)); }
+    }
+    .wm-sub {
+      font-family: var(--font-micro);
+      font-size: 7.5px;
+      color: rgba(125, 249, 255, 0.72);
+      letter-spacing: 0.14em;
+    }
+
+    @media (max-width: 600px) {
+      .hud-group { gap: 4px; }
+      .pixel-pill { padding: 5px 8px; font-size: 12px; }
+      #overlay-scene-1 { padding-top: max(116px, 19vh); }
+      #overlay-scene-2 { padding-bottom: max(76px, 13vh); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="world-canvas"></canvas>
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <!-- HUD superior -->
+  <header class="hud-top">
+    <nav class="hud-group" aria-label="Navegación de escenas">
+      <button class="pixel-pill active" data-scene="0">Lluvia</button>
+      <button class="pixel-pill" data-scene="1">Banco</button>
+      <button class="pixel-pill" data-scene="2">Cielo</button>
+      <span id="hud-counter" class="pixel-pill pixel-counter">0 / 12</span>
+    </nav>
+    <div class="hud-group">
+      <button id="btn-audio" class="pixel-pill" aria-label="Activar o silenciar sonido">🔇 Sonido</button>
+      <button id="btn-replay" class="pixel-pill" title="Volver a ver la apertura" aria-label="Repetir animación">↻</button>
+    </div>
+  </header>
+
+  <!-- Indicador único e interactivo de la luna: SOLO "Toca la luna" -->
+  <button id="moon-hint-btn" class="moon-hint-btn" type="button"></button>
+
+  <!-- Escena 0: Index principal limpio con frase sutil -->
+  <section id="overlay-scene-0" class="scene-overlay">
+    <p id="ui-greeting-0" class="subtle-greeting"></p>
+    <p id="ui-subtitle-0" class="subtle-subtitle"></p>
+  </section>
+
+  <!-- Escena 1: Banco con el gatito naranja y el gatito vaca -->
+  <section id="overlay-scene-1" class="scene-overlay active">
+    <p id="ui-greeting-1" class="subtle-greeting"></p>
+    <p id="ui-subtitle-1" class="subtle-subtitle"></p>
+    <span class="micro-tip">Toca a los gatitos, la linterna o el árbol</span>
+  </section>
+
+  <!-- Escena 2: Noche estrellada -->
+  <section id="overlay-scene-2" class="scene-overlay">
+    <div class="sky-controls">
+      <button id="btn-back-bench" class="pixel-pill">↓ Banco</button>
+      <span class="micro-tip">Toca las estrellas para descubrir cada meta</span>
+    </div>
+  </section>
+
+  <!-- Globo de diálogo pixelado para los gatitos -->
+  <div id="cat-bubble" class="cat-bubble" role="status" aria-live="polite"></div>
+
+  <!-- Toast logro de Minecraft -->
+  <div id="mc-toast" class="mc-toast" role="status" aria-live="polite">
+    <div id="mc-toast-icon" class="mc-toast-icon"></div>
+    <div>
+      <div class="mc-toast-title">¡Meta desbloqueada!</div>
+      <div id="mc-toast-sub" class="mc-toast-sub"></div>
+    </div>
+  </div>
+
+  <!-- Modal Nota azul cobalto doblada (Estrellas) -->
+  <div id="star-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="note-title">
+    <div class="cobalt-note-card">
+      <span class="corner-spark tl"></span>
+      <span class="corner-spark tr"></span>
+      <span class="corner-spark bl"></span>
+      <span class="corner-spark br"></span>
+      <div class="note-header">
+        <div id="note-icon-box" class="note-icon-box"></div>
+        <span id="note-meta-tag" class="note-meta-tag"></span>
+        <h2 id="note-title" class="note-title"></h2>
+      </div>
+      <p id="note-body" class="note-body"></p>
+      <div class="note-actions">
+        <button id="btn-prev-star" class="gui-btn">← Anterior</button>
+        <button id="btn-close-star" class="gui-btn">Cerrar</button>
+        <button id="btn-next-star" class="gui-btn primary">Siguiente →</button>
+      </div>
+      <div id="note-seal" class="note-seal">JJ ✦ MAY</div>
+    </div>
+  </div>
+
+  <!-- Modal Carta especial de la Luna -->
+  <div id="moon-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="book-title">
+    <div id="moon-book-card" class="moon-book-card">
+      <div class="book-topbar">
+        <div class="book-header-icons">
+          <span id="book-moon-svg"></span>
+          <span id="book-heart-svg"></span>
+          <span class="book-year-badge">2027</span>
+        </div>
+        <button id="btn-toggle-font" class="gui-btn" style="padding: 5px 10px; font-size: 12px;">Letra clásica</button>
+      </div>
+      <h2 id="book-title" class="book-title"></h2>
+      <div id="book-scroll" class="book-scroll">
+        <div id="book-paragraphs"></div>
+        <p id="book-signature" class="book-signature"></p>
+      </div>
+      <div class="note-actions">
+        <button id="btn-show-all-text" class="gui-btn" style="display:none;">Mostrar todo</button>
+        <button id="btn-close-moon" class="gui-btn primary">Guardar bajo las estrellas</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Marca de agua exacta en esquina inferior izquierda -->
+  <div class="watermark-wrap">
+    <div id="watermark-tooltip" class="watermark-tooltip" role="status" aria-live="polite"></div>
+    <button id="watermark-badge" class="watermark-badge" type="button" aria-label="Firma by JJ for May">
+      <span class="wm-main">
+        <span id="wm-prefix" class="wm-serif">by</span>
+        <span id="wm-from" class="wm-name-jj">JJ</span>
+        <span class="wm-spark" aria-hidden="true">
+          <svg viewBox="0 0 9 9" width="10" height="10" shape-rendering="crispEdges">
+            <rect x="4" y="0" width="1" height="9" fill="#38e8ff"/>
+            <rect x="0" y="4" width="9" height="1" fill="#38e8ff"/>
+            <rect x="3" y="3" width="3" height="3" fill="#7df9ff"/>
+            <rect x="4" y="4" width="1" height="1" fill="#ffffff"/>
+          </svg>
+        </span>
+        <span id="wm-mid" class="wm-serif">for</span>
+        <span id="wm-to" class="wm-name-may">May</span>
+      </span>
+      <span id="wm-sub" class="wm-sub">31 de diciembre del 2026</span>
+    </button>
+  </div>
+
+  <script>
+    /* =====================================================================
+       CONFIG GLOBAL — EDITA AQUÍ TODOS LOS TEXTOS, GATITOS, METAS Y LA CARTA
+       ===================================================================== */
+    const CONFIG = {
+      greeting: "Feliz y próspero año nuevo",
+      subtitle: "Que algo hermoso te encuentre en cada estrella de este año nuevo",
+      moonHint: "Toca la luna",
+      watermark: {
+        prefix: "by",
+        from: "JJ",
+        mid: "for",
+        to: "May",
+        fecha: "31 de diciembre del 2026",
+        tooltip: "Hecho bloque a bloque para ti, May"
+      },
+      gatitos: {
+        naranja: {
+          nombre: "Gatito naranja",
+          mensajes: [
+            "Miau... contigo la lluvia se siente hogar",
+            "Purrr... me encanta compartir este banco contigo",
+            "Miau ✦ qué bonito coincidir en esta noche"
+          ]
+        },
+        vaca: {
+          nombre: "Gatito vaca",
+          mensajes: [
+            "Purrr... siempre hay un lugar para ti aquí",
+            "Miau... las estrellas también te estaban esperando",
+            "Purrr ✦ guardemos este momento para el 2027"
+          ]
+        }
+      },
+      stars: [
+        { titulo: "Ver un amanecer o atardecer", mensaje: "Sentarnos sin mirar el reloj y ver juntos cómo cambia el cielo, dejando que el momento nos encuentre tranquilos.", icono: "sun" },
+        { titulo: "Viajar a un lugar nuevo", mensaje: "Escaparnos a cualquier rincón distinto por un día, con música bonita en el camino y cero prisas.", icono: "compass" },
+        { titulo: "Cocinar algo juntos", mensaje: "Probar una receta nueva lado a lado, sin importar si sale perfecta o si terminamos riéndonos del desastre.", icono: "fire" },
+        { titulo: "Tarde de lluvia o videojuegos", mensaje: "No correr a escondernos del agua, sino aprovechar la tarde jugando, hablando y disfrutando sin mirar la hora.", icono: "star" },
+        { titulo: "Tomar muchas fotos", mensaje: "Guardar al menos un recuerdo o un detalle de cada mes del 2027 para volver a mirarlo con una sonrisa.", icono: "camera" },
+        { titulo: "Apoyarnos en nuestros proyectos", mensaje: "Acompañarte en tus estudios y metas, celebrando contigo los pasos chiquitos y también los grandes logros.", icono: "book" },
+        { titulo: "Celebrar tu cumpleaños", mensaje: "Hacer que cada fecha importante se sienta realmente especial, pensada con cariño y hecha a tu medida.", icono: "flower" },
+        { titulo: "Algo caliente bajo la lluvia", mensaje: "Compartir un café o chocolate caliente mientras afuera llueve y la conversación se alarga sin darnos cuenta.", icono: "cup" },
+        { titulo: "Acompañarte en días grises", mensaje: "Que sepas que no solo quiero tus mejores días; también quiero estar en los difíciles para hacerlos más ligeros.", icono: "lantern" },
+        { titulo: "Hablar sin noción del tiempo", mensaje: "Seguir teniendo esas charlas donde un tema lleva a otro y de pronto ya nos dio la madrugada.", icono: "music" },
+        { titulo: "Nuestras propias tradiciones", mensaje: "Crear costumbres sencillas que solo sean nuestras, esas que te sacan una sonrisa apenas las recuerdas.", icono: "home" },
+        { titulo: "Mirar las estrellas en persona", mensaje: "Que algún día no necesitemos una pantalla para ver la luna y las estrellas, sino estar ahí juntos mirándolas de verdad.", icono: "heart" }
+      ],
+      moonLetter: {
+        titulo: "Para ti, en este nuevo año",
+        parrafos: [
+          "A veces termina un año y uno solo desea que algo verdaderamente hermoso encuentre el camino hacia nuestra vida. Pensando en este <span class='book-highlight'>2027</span>, me doy cuenta de que tú eres esa persona que hace que lo que viene se sienta más cálido, tranquilo y lleno de ilusión.",
+          "No tengo prisa por correr ni por forzar nada. Lo que más deseo es <span class='book-highlight'>seguir conociéndote</span> con calma: descubrir cada pequeño detalle, tus gustos, tus sueños, las cosas que te hacen reír y también acompañarte cuando el día pese un poco más.",
+          "Quiero ser <span class='book-highlight'>tu amigo</span>: alguien honesto con quien puedas ser completamente tú misma, sin filtros ni miedos.",
+          "Quiero ser <span class='book-highlight'>tu mejor amigo</span>: tu confidente, la persona a la que puedas contarle cómo estuvo tu día sabiendo que siempre te voy a escuchar de verdad.",
+          "Quiero ser <span class='book-highlight'>tu amante</span>: alguien que te admire, te cuide con ternura y comparta contigo un cariño sincero y profundo.",
+          "Y sobre todo, quiero ser <span class='book-highlight'>alguien en quien puedas buscar amor</span>: un lugar seguro, real y tranquilo donde siempre puedas volver cuando necesites sentirte elegida, cuidada y querida.",
+          "Gracias por iluminar este comienzo de año."
+        ],
+        firma: "JJ ✦ MAY\n31 de diciembre del 2026"
+      }
+    };
+
+    /* =====================================================================
+       ICONOS PIXEL-ART SVG
+       ===================================================================== */
+    const PIXEL_ICONS = {
+      sun: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="7" y="1" width="2" height="2" fill="#ffe89e"/><rect x="7" y="13" width="2" height="2" fill="#ffe89e"/><rect x="1" y="7" width="2" height="2" fill="#ffe89e"/><rect x="13" y="7" width="2" height="2" fill="#ffe89e"/><rect x="5" y="5" width="6" height="6" fill="#ffd166"/><rect x="6" y="4" width="4" height="8" fill="#ffe89e"/><rect x="4" y="6" width="8" height="4" fill="#ffe89e"/></svg>`,
+      cup: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="5" y="2" width="1" height="2" fill="#7df9ff"/><rect x="9" y="1" width="1" height="3" fill="#7df9ff"/><rect x="3" y="5" width="8" height="7" fill="#e8f1ff"/><rect x="11" y="6" width="2" height="4" fill="#b6ccfa"/><rect x="4" y="6" width="6" height="2" fill="#38e8ff"/><rect x="2" y="12" width="10" height="2" fill="#b6ccfa"/></svg>`,
+      camera: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="5" y="3" width="6" height="2" fill="#b6ccfa"/><rect x="2" y="5" width="12" height="8" fill="#e8f1ff"/><rect x="6" y="7" width="4" height="4" fill="#1037e8"/><rect x="7" y="8" width="2" height="2" fill="#7df9ff"/><rect x="11" y="6" width="2" height="1" fill="#ffe89e"/></svg>`,
+      fire: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="7" y="2" width="2" height="2" fill="#7df9ff"/><rect x="6" y="4" width="4" height="3" fill="#38e8ff"/><rect x="4" y="7" width="8" height="5" fill="#1d4ed8"/><rect x="6" y="8" width="4" height="4" fill="#38e8ff"/><rect x="5" y="12" width="6" height="2" fill="#0d2ca8"/></svg>`,
+      compass: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="4" y="2" width="8" height="12" fill="#b6ccfa"/><rect x="2" y="4" width="12" height="8" fill="#b6ccfa"/><rect x="4" y="4" width="8" height="8" fill="#040712"/><rect x="8" y="5" width="2" height="3" fill="#ff6b8b"/><rect x="6" y="8" width="2" height="3" fill="#7df9ff"/></svg>`,
+      lantern: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="7" y="1" width="2" height="2" fill="#b6ccfa"/><rect x="5" y="3" width="6" height="2" fill="#2a4866"/><rect x="4" y="5" width="8" height="7" fill="#1a2f4a"/><rect x="5" y="6" width="6" height="5" fill="#38e8ff"/><rect x="6" y="7" width="4" height="3" fill="#e8f1ff"/><rect x="4" y="12" width="8" height="2" fill="#2a4866"/></svg>`,
+      star: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="7" y="1" width="2" height="14" fill="#e8f1ff"/><rect x="1" y="7" width="14" height="2" fill="#e8f1ff"/><rect x="5" y="5" width="6" height="6" fill="#38e8ff"/><rect x="6" y="6" width="4" height="4" fill="#ffffff"/></svg>`,
+      music: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="6" y="3" width="7" height="2" fill="#38e8ff"/><rect x="6" y="5" width="2" height="7" fill="#7df9ff"/><rect x="11" y="5" width="2" height="6" fill="#7df9ff"/><rect x="3" y="10" width="5" height="3" fill="#1d4ed8"/><rect x="9" y="9" width="4" height="3" fill="#1d4ed8"/></svg>`,
+      book: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="2" y="3" width="12" height="10" fill="#1037e8"/><rect x="3" y="4" width="4" height="8" fill="#e8f1ff"/><rect x="9" y="4" width="4" height="8" fill="#e8f1ff"/><rect x="7" y="3" width="2" height="10" fill="#b6ccfa"/></svg>`,
+      flower: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="7" y="2" width="2" height="3" fill="#38e8ff"/><rect x="4" y="5" width="3" height="2" fill="#7df9ff"/><rect x="9" y="5" width="3" height="2" fill="#7df9ff"/><rect x="7" y="5" width="2" height="2" fill="#ffe89e"/><rect x="7" y="7" width="2" height="7" fill="#3a98a8"/></svg>`,
+      home: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="7" y="2" width="2" height="2" fill="#7df9ff"/><rect x="5" y="4" width="6" height="2" fill="#38e8ff"/><rect x="3" y="6" width="10" height="2" fill="#1d4ed8"/><rect x="4" y="8" width="8" height="6" fill="#e8f1ff"/><rect x="7" y="10" width="2" height="4" fill="#1037e8"/></svg>`,
+      heart: `<svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges"><rect x="3" y="4" width="4" height="3" fill="#38e8ff"/><rect x="9" y="4" width="4" height="3" fill="#38e8ff"/><rect x="2" y="5" width="12" height="3" fill="#1d4ed8"/><rect x="4" y="8" width="8" height="2" fill="#38e8ff"/><rect x="6" y="10" width="4" height="2" fill="#7df9ff"/><rect x="7" y="12" width="2" height="1" fill="#e8f1ff"/></svg>`,
+      moon: `<svg viewBox="0 0 16 16" width="26" height="26" shape-rendering="crispEdges"><rect x="2" y="2" width="12" height="12" fill="#1e6b7b"/><rect x="3" y="3" width="10" height="10" fill="#3a98a8"/><rect x="4" y="4" width="3" height="3" fill="#165361"/><rect x="9" y="8" width="3" height="3" fill="#165361"/><rect x="9" y="4" width="2" height="2" fill="#7df9ff"/></svg>`
+    };
+
+    /* Inicialización de textos desde CONFIG */
+    document.getElementById('ui-greeting-0').textContent = CONFIG.greeting;
+    document.getElementById('ui-greeting-1').textContent = CONFIG.greeting;
+    document.getElementById('ui-subtitle-0').textContent = CONFIG.subtitle;
+    document.getElementById('ui-subtitle-1').textContent = CONFIG.subtitle;
+    document.getElementById('moon-hint-btn').textContent = CONFIG.moonHint;
+    document.getElementById('book-title').textContent = CONFIG.moonLetter.titulo;
+    document.getElementById('book-signature').innerHTML = CONFIG.moonLetter.firma.replace('\n', '<br>');
+    document.getElementById('book-moon-svg').innerHTML = PIXEL_ICONS.moon;
+    document.getElementById('book-heart-svg').innerHTML = PIXEL_ICONS.heart;
+
+    const wm = CONFIG.watermark;
+    document.getElementById('wm-prefix').textContent = wm.prefix;
+    document.getElementById('wm-from').textContent = wm.from;
+    document.getElementById('wm-mid').textContent = wm.mid;
+    document.getElementById('wm-to').textContent = wm.to;
+    document.getElementById('wm-sub').textContent = wm.fecha;
+    document.getElementById('watermark-tooltip').textContent = wm.tooltip;
+    document.getElementById('note-seal').textContent = `${wm.from.toUpperCase()} ✦ ${wm.to.toUpperCase()}`;
+
+    const bookParagraphsEl = document.getElementById('book-paragraphs');
+    CONFIG.moonLetter.parrafos.forEach(pHtml => {
+      const p = document.createElement('p');
+      p.className = 'book-paragraph';
+      p.innerHTML = pHtml;
+      bookParagraphsEl.appendChild(p);
+    });
+
+    /* =====================================================================
+       AUDIO PROCEDURAL (Web Audio API: lluvia, piano C418, campanitas y miau)
+       ===================================================================== */
+    let audioCtx = null;
+    let rainGainNode = null;
+    let audioOn = false;
+    let pianoTimer = null;
+    const btnAudio = document.getElementById('btn-audio');
+
+    function setupAudio() {
+      if (audioCtx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      const bufferSize = audioCtx.sampleRate * 2;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.950 * b2 + white * 0.048;
+        data[i] = (b0 + b1 + b2 + white * 0.02) * 0.24;
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      noise.loop = true;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 960;
+
+      rainGainNode = audioCtx.createGain();
+      rainGainNode.gain.value = 0;
+
+      noise.connect(filter);
+      filter.connect(rainGainNode);
+      rainGainNode.connect(audioCtx.destination);
+      noise.start();
+    }
+
+    function playTone(freq, duration = 1.9, vol = 0.065, type = 'sine') {
+      if (!audioOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(vol, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.05);
+    }
+
+    function playMeow(isOrange = true) {
+      if (!audioOn || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'triangle';
+      const base = isOrange ? 620 : 510;
+      osc.frequency.setValueAtTime(base * 0.85, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.18, now + 0.09);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.72, now + 0.34);
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.065, now + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.42);
+    }
+
+    const chords = [
+      [174.61, 220.0, 261.63, 329.63],
+      [130.81, 164.81, 196.0, 246.94],
+      [220.0, 261.63, 329.63, 392.0]
+    ];
+    let chordIdx = 0;
+    function startAmbientPiano() {
+      if (pianoTimer) return;
+      pianoTimer = setInterval(() => {
+        if (!audioOn || !audioCtx) return;
+        const c = chords[chordIdx % chords.length];
+        chordIdx++;
+        c.forEach((f, i) => setTimeout(() => playTone(f, 3.6, 0.022, 'triangle'), i * 240));
+      }, 6200);
+    }
+
+    function setAudioState(enable) {
+      setupAudio();
+      audioOn = enable;
+      btnAudio.textContent = audioOn ? '🔊 Sonido' : '🔇 Sonido';
+      if (!audioCtx) return;
+      if (audioOn && audioCtx.state === 'suspended') audioCtx.resume();
+      const targetRain = audioOn ? (targetScene === 2 ? 0.045 : 0.10) : 0;
+      rainGainNode.gain.setTargetAtTime(targetRain, audioCtx.currentTime, 0.45);
+      if (audioOn) startAmbientPiano();
+    }
+    btnAudio.addEventListener('click', () => setAudioState(!audioOn));
+
+    /* =====================================================================
+       MOTOR CANVAS PIXEL-ART NÍTIDO A 60 FPS
+       ===================================================================== */
+    const canvas = document.getElementById('world-canvas');
+    const ctx = canvas.getContext('2d');
+    const moonHintBtn = document.getElementById('moon-hint-btn');
+    const hudCounter = document.getElementById('hud-counter');
+    const catBubble = document.getElementById('cat-bubble');
+    const sceneButtons = document.querySelectorAll('[data-scene]');
+    const sceneOverlays = [
+      document.getElementById('overlay-scene-0'),
+      document.getElementById('overlay-scene-1'),
+      document.getElementById('overlay-scene-2')
+    ];
+
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    // Arranca directamente en la escena del banco bajo la lluvia (index principal limpio)
+    let targetScene = 1;
+    let camPos = 1;
+    let treeGrowth = 0;
+    let currentStarIdx = 0;
+    const discovered = new Set();
+
+    const catState = {
+      orange: { bounce: 0, msgIdx: 0, lastTouch: 0, blinkOffset: 0.4 },
+      cow: { bounce: 0, msgIdx: 0, lastTouch: 0, blinkOffset: 2.3 }
+    };
+    let catBubbleTimer = null;
+
+    const starDefs = [
+      { rx: 0.13, ry: 0.28, sz: 1.00 },
+      { rx: 0.25, ry: 0.40, sz: 0.92 },
+      { rx: 0.12, ry: 0.54, sz: 0.96 },
+      { rx: 0.23, ry: 0.68, sz: 1.06 },
+      { rx: 0.36, ry: 0.56, sz: 0.94 },
+      { rx: 0.48, ry: 0.66, sz: 1.10 },
+      { rx: 0.62, ry: 0.55, sz: 0.96 },
+      { rx: 0.74, ry: 0.67, sz: 1.04 },
+      { rx: 0.87, ry: 0.53, sz: 0.95 },
+      { rx: 0.76, ry: 0.39, sz: 1.00 },
+      { rx: 0.88, ry: 0.27, sz: 1.02 },
+      { rx: 0.50, ry: 0.48, sz: 1.12 }
+    ];
+
+    const rainDrops = [];
+    const ripples = [];
+    const bgStars = [];
+    const meteors = [];
+    const burstHearts = [];
+    const voxelClouds = [];
+
+    function initWorldParticles() {
+      rainDrops.length = 0;
+      const rCount = Math.min(90, Math.floor((W * H) / 11000));
+      for (let i = 0; i < rCount; i++) {
+        rainDrops.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          len: 16 + Math.random() * 28,
+          spd: 5 + Math.random() * 5,
+          px: Math.random() > 0.45 ? 3 : 2
+        });
+      }
+      bgStars.length = 0;
+      for (let i = 0; i < 115; i++) {
+        bgStars.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          sz: Math.random() > 0.78 ? 3 : 2,
+          ph: Math.random() * Math.PI * 2,
+          sp: 1 + Math.random() * 2
+        });
+      }
+      voxelClouds.length = 0;
+      for (let i = 0; i < 7; i++) {
+        voxelClouds.push({
+          x: Math.random() * W,
+          y: H * (0.14 + Math.random() * 0.52),
+          w: 70 + Math.random() * 110,
+          h: 18 + Math.random() * 16,
+          spd: 0.14 + Math.random() * 0.22
+        });
+      }
+    }
+
+    function resize() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      initWorldParticles();
+    }
+    window.addEventListener('resize', resize);
+
+    function setScene(idx) {
+      targetScene = Math.max(0, Math.min(2, idx));
+      sceneButtons.forEach((b, i) => b.classList.toggle('active', i === targetScene));
+      sceneOverlays.forEach((ov, i) => ov.classList.toggle('active', i === targetScene));
+      if (targetScene !== 1) catBubble.classList.remove('show');
+      if (audioOn && rainGainNode && audioCtx) {
+        rainGainNode.gain.setTargetAtTime(targetScene === 2 ? 0.045 : 0.10, audioCtx.currentTime, 0.5);
+      }
+    }
+
+    function handleMoonInteract() {
+      if (document.querySelector('.modal-backdrop.open')) return;
+      canvas.classList.add('focused');
+      if (!audioOn) setAudioState(true);
+      if (targetScene < 2) {
+        playTone(659.25, 1.4, 0.055);
+        setScene(2);
+      } else {
+        openMoonBook();
+      }
+    }
+
+    moonHintBtn.addEventListener('click', handleMoonInteract);
+    sceneButtons.forEach(b => b.addEventListener('click', () => setScene(Number(b.dataset.scene))));
+    document.getElementById('btn-back-bench').addEventListener('click', () => setScene(1));
+    document.getElementById('btn-replay').addEventListener('click', () => {
+      canvas.classList.remove('focused');
+      treeGrowth = 0;
+      setScene(1);
+      setTimeout(() => canvas.classList.add('focused'), 240);
+    });
+
+    let wheelLock = false;
+    window.addEventListener('wheel', (e) => {
+      if (document.querySelector('.modal-backdrop.open') || wheelLock) return;
+      if (Math.abs(e.deltaY) < 28) return;
+      wheelLock = true;
+      setScene(targetScene + (e.deltaY > 0 ? 1 : -1));
+      setTimeout(() => { wheelLock = false; }, 620);
+    }, { passive: true });
+
+    let touchStartY = null;
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    canvas.addEventListener('touchend', (e) => {
+      if (touchStartY === null || document.querySelector('.modal-backdrop.open')) return;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      touchStartY = null;
+      if (Math.abs(dy) > 54) setScene(targetScene + (dy < 0 ? 1 : -1));
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        starModal.classList.remove('open');
+        moonModal.classList.remove('open');
+        return;
+      }
+      if (document.querySelector('.modal-backdrop.open')) return;
+      if (e.key === 'ArrowUp') setScene(targetScene + 1);
+      if (e.key === 'ArrowDown') setScene(targetScene - 1);
+    });
+
+    function pxRect(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+
+    function drawPixelHeart(cx, cy, s, color) {
+      const m = [
+        [0,1,1,0,0,1,1,0],
+        [1,1,1,1,1,1,1,1],
+        [1,1,1,1,1,1,1,1],
+        [0,1,1,1,1,1,1,0],
+        [0,0,1,1,1,1,0,0],
+        [0,0,0,1,1,0,0,0]
+      ];
+      ctx.fillStyle = color;
+      for (let r = 0; r < m.length; r++) {
+        for (let c = 0; c < m[r].length; c++) {
+          if (m[r][c]) ctx.fillRect(Math.round(cx + (c - 4) * s), Math.round(cy + (r - 3) * s), s, s);
+        }
+      }
+    }
+
+    function spawnHeartBurst(x, y, count = 8, palette = ['#38e8ff', '#7df9ff', '#1d4ed8', '#eef5ff']) {
+      for (let i = 0; i < count; i++) {
+        burstHearts.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 3.2,
+          vy: -1.4 - Math.random() * 2.5,
+          s: Math.random() > 0.5 ? 3 : 2,
+          life: 1,
+          color: palette[i % palette.length]
+        });
+      }
+    }
+
+    /* =====================================================================
+       LUNA GIGANTE CUADRADA — ASOMÁNDOSE ~26% DESDE EL INDEX
+       ===================================================================== */
+    function getMoonBox(pos = camPos) {
+      const size = Math.round(Math.min(W, H) * (W < 600 ? 0.36 : 0.30));
+      const yPeek = -Math.round(size * 0.74);
+      const yFull = Math.round(H * 0.13);
+      const tSky = Math.max(0, Math.min(1, pos - 1));
+      const ease = tSky * tSky * (3 - 2 * tSky);
+      const y = Math.round(yPeek + (yFull - yPeek) * ease);
+      return { x: Math.round(W / 2 - size / 2), y, size };
+    }
+
+    function drawMinecraftMoon(pos, t) {
+      const m = getMoonBox(pos);
+      const cx = m.x + m.size / 2;
+      const cy = m.y + m.size / 2;
+      const pulse = 1 + 0.045 * Math.sin(t * 1.45);
+      const skyFactor = Math.max(0, Math.min(1, pos - 1));
+
+      ctx.save();
+      if (skyFactor < 0.85) {
+        const beamAlpha = (1 - skyFactor) * 0.17;
+        const beam = ctx.createLinearGradient(cx, 0, cx, H * 0.86);
+        beam.addColorStop(0, `rgba(125, 249, 255, ${beamAlpha})`);
+        beam.addColorStop(0.55, `rgba(58, 152, 168, ${beamAlpha * 0.42})`);
+        beam.addColorStop(1, 'rgba(4, 7, 18, 0)');
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(m.x - m.size * 0.15, 0);
+        ctx.lineTo(m.x + m.size * 1.15, 0);
+        ctx.lineTo(cx + m.size * 1.85, H * 0.88);
+        ctx.lineTo(cx - m.size * 1.85, H * 0.88);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const halo = ctx.createRadialGradient(cx, cy, m.size * 0.32, cx, cy, m.size * 1.6 * pulse);
+      halo.addColorStop(0, 'rgba(125, 249, 255, 0.36)');
+      halo.addColorStop(0.45, 'rgba(30, 107, 123, 0.24)');
+      halo.addColorStop(1, 'rgba(4, 7, 18, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(cx - m.size * 1.65, cy - m.size * 1.65, m.size * 3.3, m.size * 3.3);
+
+      const u = m.size / 8;
+      const moonMap = [
+        [2,2,3,3,2,2,1,1],
+        [2,1,1,3,3,2,2,2],
+        [3,1,1,2,2,3,3,2],
+        [3,2,2,2,3,3,2,1],
+        [2,2,3,2,2,2,1,1],
+        [1,2,2,2,1,1,2,2],
+        [1,1,2,2,1,1,3,2],
+        [2,2,2,1,2,2,2,2]
+      ];
+      const pal = ['#040712', '#1e6b7b', '#2a8393', '#3a98a8'];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          pxRect(m.x + c * u, m.y + r * u, u + 0.6, u + 0.6, pal[moonMap[r][c]]);
+        }
+      }
+      pxRect(m.x, m.y + m.size - Math.max(3, u * 0.22), m.size, Math.max(3, u * 0.22), '#7df9ff');
+      pxRect(m.x, m.y, Math.max(2.5, u * 0.18), m.size, 'rgba(125,249,255,0.65)');
+      ctx.restore();
+    }
+
+    /* =====================================================================
+       GATITO NARANJA Y GATITO VACA PIXEL-ART EN EL BANCO
+       ===================================================================== */
+    function drawOrangeCat(cx, seatY, s, t, state) {
+      const breath = Math.round(Math.sin(t * 2.2) * 0.7);
+      const bounceOffset = Math.round(state.bounce * s * 3.2);
+      const baseY = seatY - bounceOffset;
+      const isBlink = ((t + state.blinkOffset) % 4.3) > 4.12;
+      const earTwitch = ((t + 1.1) % 6.2) > 5.95 ? 1 : 0;
+      const tailSway = Math.round(Math.sin(t * 3.1) * 1);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(56, 232, 255, 0.55)';
+      ctx.shadowBlur = 7;
+
+      pxRect(cx - 5 * s, baseY - 2 * s, s * 1.4, s * 1.2, '#b9571c');
+      pxRect(cx - 6 * s, baseY - (3 + tailSway * 0.5) * s, s * 1.3, s * 1.6, '#ea8734');
+      pxRect(cx - 5.8 * s, baseY - (4.2 + tailSway * 0.5) * s, s * 1.1, s * 1.1, '#f5a654');
+
+      pxRect(cx - 3.2 * s, baseY - 4.4 * s + breath, 6.4 * s, 4.4 * s - breath, '#ea8734');
+      pxRect(cx - 3.2 * s, baseY - 3.2 * s + breath, 1.5 * s, 0.9 * s, '#b9571c');
+      pxRect(cx + 1.7 * s, baseY - 2.6 * s + breath, 1.5 * s, 0.9 * s, '#b9571c');
+      pxRect(cx - 1.5 * s, baseY - 3.2 * s + breath, 3 * s, 2.2 * s, '#fff0d8');
+      pxRect(cx - 2.8 * s, baseY - 1.2 * s, 2 * s, 1.2 * s, '#fff0d8');
+      pxRect(cx + 0.8 * s, baseY - 1.2 * s, 2 * s, 1.2 * s, '#fff0d8');
+
+      const hy = baseY - 8.2 * s + breath;
+      pxRect(cx - 3.1 * s, hy, 6.2 * s, 4.2 * s, '#f5a654');
+      pxRect(cx - 1.2 * s, hy, 0.8 * s, 1.1 * s, '#b9571c');
+      pxRect(cx + 0.4 * s, hy, 0.8 * s, 1.1 * s, '#b9571c');
+      pxRect(cx - 2.9 * s, hy - (1.4 + earTwitch * 0.4) * s, 1.8 * s, 1.5 * s, '#ea8734');
+      pxRect(cx - 2.4 * s, hy - (0.9 + earTwitch * 0.4) * s, 0.9 * s, 0.9 * s, '#ffccd5');
+      pxRect(cx + 1.1 * s, hy - 1.4 * s, 1.8 * s, 1.5 * s, '#ea8734');
+      pxRect(cx + 1.5 * s, hy - 0.9 * s, 0.9 * s, 0.9 * s, '#ffccd5');
+
+      ctx.shadowBlur = 0;
+      if (isBlink) {
+        pxRect(cx - 2.1 * s, hy + 2.1 * s, 1.4 * s, 0.5 * s, '#4a2511');
+        pxRect(cx + 0.7 * s, hy + 2.1 * s, 1.4 * s, 0.5 * s, '#4a2511');
+      } else {
+        pxRect(cx - 2.1 * s, hy + 1.6 * s, 1.2 * s, 1.2 * s, '#9ef08d');
+        pxRect(cx - 1.7 * s, hy + 1.8 * s, 0.6 * s, 0.8 * s, '#1f2937');
+        pxRect(cx + 0.9 * s, hy + 1.6 * s, 1.2 * s, 1.2 * s, '#9ef08d');
+        pxRect(cx + 1.3 * s, hy + 1.8 * s, 0.6 * s, 0.8 * s, '#1f2937');
+      }
+      pxRect(cx - 0.4 * s, hy + 2.8 * s, 0.8 * s, 0.6 * s, '#f29cb0');
+      ctx.restore();
+    }
+
+    function drawCowCat(cx, seatY, s, t, state) {
+      const breath = Math.round(Math.sin(t * 2.0 + 1.2) * 0.7);
+      const bounceOffset = Math.round(state.bounce * s * 3.2);
+      const baseY = seatY - bounceOffset;
+      const isBlink = ((t + state.blinkOffset) % 4.9) > 4.72;
+      const earTwitch = ((t + 3.4) % 5.8) > 5.55 ? 1 : 0;
+      const tailSway = Math.round(Math.sin(t * 2.8 + 1) * 1);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(125, 249, 255, 0.6)';
+      ctx.shadowBlur = 7;
+
+      pxRect(cx + 3.6 * s, baseY - 2 * s, s * 1.4, s * 1.2, '#f2f4f8');
+      pxRect(cx + 4.7 * s, baseY - (3 + tailSway * 0.5) * s, s * 1.3, s * 1.6, '#f2f4f8');
+      pxRect(cx + 4.9 * s, baseY - (4.2 + tailSway * 0.5) * s, s * 1.2, s * 1.2, '#1e222e');
+
+      pxRect(cx - 3.2 * s, baseY - 4.4 * s + breath, 6.4 * s, 4.4 * s - breath, '#f2f4f8');
+      pxRect(cx - 3.2 * s, baseY - 4.1 * s + breath, 2.3 * s, 2.0 * s, '#1e222e');
+      pxRect(cx + 1.2 * s, baseY - 2.6 * s + breath, 2.0 * s, 1.8 * s, '#1e222e');
+      pxRect(cx - 2.8 * s, baseY - 1.2 * s, 2 * s, 1.2 * s, '#f2f4f8');
+      pxRect(cx + 0.8 * s, baseY - 1.2 * s, 2 * s, 1.2 * s, '#f2f4f8');
+
+      const hy = baseY - 8.2 * s + breath;
+      pxRect(cx - 3.1 * s, hy, 6.2 * s, 4.2 * s, '#f2f4f8');
+      pxRect(cx + 0.2 * s, hy, 2.9 * s, 2.1 * s, '#1e222e');
+      pxRect(cx - 3.1 * s, hy, 1.6 * s, 1.3 * s, '#1e222e');
+      pxRect(cx - 2.9 * s, hy - 1.4 * s, 1.8 * s, 1.5 * s, '#f2f4f8');
+      pxRect(cx - 2.4 * s, hy - 0.9 * s, 0.9 * s, 0.9 * s, '#ffccd5');
+      pxRect(cx + 1.1 * s, hy - (1.4 + earTwitch * 0.4) * s, 1.8 * s, 1.5 * s, '#1e222e');
+      pxRect(cx + 1.5 * s, hy - (0.9 + earTwitch * 0.4) * s, 0.9 * s, 0.9 * s, '#c9a9b5');
+
+      ctx.shadowBlur = 0;
+      if (isBlink) {
+        pxRect(cx - 2.1 * s, hy + 2.1 * s, 1.4 * s, 0.5 * s, '#1e222e');
+        pxRect(cx + 0.7 * s, hy + 2.1 * s, 1.4 * s, 0.5 * s, '#1e222e');
+      } else {
+        pxRect(cx - 2.1 * s, hy + 1.6 * s, 1.2 * s, 1.2 * s, '#7df9ff');
+        pxRect(cx - 1.7 * s, hy + 1.8 * s, 0.6 * s, 0.8 * s, '#0b1020');
+        pxRect(cx + 0.9 * s, hy + 1.6 * s, 1.2 * s, 1.2 * s, '#7df9ff');
+        pxRect(cx + 1.3 * s, hy + 1.8 * s, 0.6 * s, 0.8 * s, '#0b1020');
+      }
+      pxRect(cx - 0.4 * s, hy + 2.8 * s, 0.8 * s, 0.6 * s, '#f29cb0');
+      ctx.restore();
+    }
+
+    function drawVoxelTree(baseX, groundY, growth, t) {
+      if (growth <= 0.01) return;
+      const u = Math.max(4, Math.min(8, Math.round(W / 100)));
+      const trunkH = Math.round(13 * u * Math.min(1, growth * 1.4));
+
+      ctx.save();
+      ctx.shadowColor = '#38e8ff';
+      ctx.shadowBlur = 14;
+      pxRect(baseX - u / 2, groundY - trunkH, u, trunkH, '#eef5ff');
+      pxRect(baseX + u / 2 - 2, groundY - trunkH, 2, trunkH, '#b6ccfa');
+
+      if (growth > 0.35) {
+        const bg = Math.min(1, (growth - 0.35) / 0.35);
+        const bw = Math.round(4 * u * bg);
+        pxRect(baseX - bw, groundY - u * 8, bw, u, '#eef5ff');
+        pxRect(baseX + u / 2, groundY - u * 9, bw, u, '#eef5ff');
+        pxRect(baseX - bw + u, groundY - u * 11, u, u * 3, '#b6ccfa');
+        pxRect(baseX + bw - u * 0.5, groundY - u * 12, u, u * 3, '#b6ccfa');
+      }
+
+      if (growth > 0.52) {
+        const lg = Math.min(1, (growth - 0.52) / 0.48);
+        const leafColors = ['#0d2ca8', '#1037e8', '#38e8ff', '#7df9ff'];
+        const canopy = [
+          [-5,-10],[-4,-11],[-3,-12],[-2,-13],[-1,-14],[0,-14],[1,-14],[2,-13],[3,-12],[4,-11],[5,-10],
+          [-6,-12],[-5,-13],[-4,-14],[-3,-15],[-2,-16],[-1,-16],[0,-16],[1,-16],[2,-15],[3,-15],[4,-14],[5,-13],
+          [-4,-12],[-2,-12],[0,-12],[2,-12],[4,-12],[-3,-10],[0,-10],[3,-10],[-1,-15],[1,-15],
+          [-3,-13],[-1,-13],[1,-13],[3,-13],[-2,-11],[2,-11],[0,-11],[-4,-9],[4,-9]
+        ];
+        const showCount = Math.floor(canopy.length * lg);
+        for (let i = 0; i < showCount; i++) {
+          const [ox, oy] = canopy[i];
+          const tw = Math.sin(t * 2.8 + i * 0.9);
+          const col = tw > 0.55 ? leafColors[3] : tw > 0.05 ? leafColors[2] : tw > -0.5 ? leafColors[1] : leafColors[0];
+          pxRect(baseX + ox * u, groundY + oy * u, u + 0.6, u + 0.6, col);
+        }
+      }
+      ctx.restore();
+    }
+
+    let interactiveSpots = { bench: null, tree: null, lantern: null, orangeCat: null, cowCat: null };
+
+    function drawBenchScene(groundY, alpha, t) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const u = Math.max(4, Math.min(8, Math.round(W / 100)));
+
+      const waterGrad = ctx.createLinearGradient(0, groundY, 0, H);
+      waterGrad.addColorStop(0, '#1d4ed8');
+      waterGrad.addColorStop(0.32, '#1037e8');
+      waterGrad.addColorStop(1, '#041242');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, groundY, W, H - groundY);
+      pxRect(0, groundY, W, 3, '#38e8ff');
+
+      const blockW = u * 4;
+      for (let x = 0; x < W; x += blockW) {
+        const isMoss = (Math.floor(x / blockW) % 3 === 0);
+        pxRect(x, groundY - 4, blockW - 2, 6, isMoss ? '#1f4d54' : '#24344d');
+      }
+
+      const treeX = W < 600 ? Math.round(W * 0.78) : Math.round(W * 0.69);
+      drawVoxelTree(treeX, groundY, treeGrowth, t);
+      interactiveSpots.tree = { x: treeX, y: groundY - u * 10, r: u * 8 };
+
+      const benchX = W < 600 ? Math.round(W * 0.35) : Math.round(W * 0.37);
+      const bw = u * 18;
+      const seatY = groundY - u * 4.2;
+
+      pxRect(benchX - bw / 2 + u, groundY - u * 4.2, u * 1.1, u * 4.2, '#2a1b14');
+      pxRect(benchX + bw / 2 - u * 2.1, groundY - u * 4.2, u * 1.1, u * 4.2, '#2a1b14');
+      pxRect(benchX - bw / 2, seatY, bw, u * 1.5, '#3f281c');
+      pxRect(benchX - bw / 2, seatY, bw, 2, '#38e8ff');
+      pxRect(benchX - bw / 2 + u * 0.6, groundY - u * 10.6, bw - u * 1.2, u * 1.8, '#352117');
+      pxRect(benchX - bw / 2 + u * 0.6, groundY - u * 10.6, bw - u * 1.2, 2, '#7df9ff');
+      pxRect(benchX - bw / 2 + u * 0.6, groundY - u * 8.2, bw - u * 1.2, u * 1.4, '#2d1c13');
+      pxRect(benchX - bw / 2 + u * 0.8, groundY - u * 10.6, u * 0.9, u * 6.5, '#2a1b14');
+      pxRect(benchX + bw / 2 - u * 1.7, groundY - u * 10.6, u * 0.9, u * 6.5, '#2a1b14');
+
+      // Micro-grabado diegético "JJ ✦ MAY" en la tabla superior del respaldo
+      ctx.save();
+      ctx.fillStyle = 'rgba(125, 249, 255, 0.78)';
+      ctx.font = `700 ${Math.max(8, Math.round(u * 1.15))}px "Silkscreen", monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`${wm.from.toUpperCase()} ✦ ${wm.to.toUpperCase()}`, benchX, groundY - u * 9.35);
+      ctx.restore();
+
+      const catScale = Math.max(2.6, Math.round(u * 0.62));
+      const orangeX = benchX - u * 2.8;
+      const cowX = benchX + u * 2.8;
+      drawOrangeCat(orangeX, seatY, catScale, t, catState.orange);
+      drawCowCat(cowX, seatY, catScale, t, catState.cow);
+
+      interactiveSpots.orangeCat = { x: orangeX, y: seatY - catScale * 4.5, r: catScale * 7.2 };
+      interactiveSpots.cowCat = { x: cowX, y: seatY - catScale * 4.5, r: catScale * 7.2 };
+      interactiveSpots.bench = { x: benchX, y: seatY - u * 2, r: bw * 0.55 };
+
+      const lampX = benchX - bw / 2 - u * 3.0;
+      const sway = Math.sin(t * 2.1) * 3;
+      pxRect(lampX, groundY - u * 16, u * 1.1, u * 16, '#2f1f17');
+      pxRect(lampX, groundY - u * 16, u * 5, u * 1.1, '#3f281c');
+      const lx = lampX + u * 4 + sway;
+      const ly = groundY - u * 14.5;
+      const lGlow = ctx.createRadialGradient(lx, ly + u * 2, 4, lx, ly + u * 2, u * 13);
+      lGlow.addColorStop(0, 'rgba(56, 232, 255, 0.38)');
+      lGlow.addColorStop(1, 'rgba(56, 232, 255, 0)');
+      ctx.fillStyle = lGlow;
+      ctx.beginPath();
+      ctx.arc(lx, ly + u * 2, u * 13, 0, Math.PI * 2);
+      ctx.fill();
+      pxRect(lx - u * 0.2, ly, 2, u * 1.2, '#b6ccfa');
+      pxRect(lx - u * 1.2, ly + u * 1.2, u * 2.4, u * 0.8, '#263a4f');
+      pxRect(lx - u, ly + u * 2, u * 2, u * 2.1, '#38e8ff');
+      pxRect(lx - u * 0.5, ly + u * 2.4, u, u * 1.3, '#eef5ff');
+      pxRect(lx - u * 1.2, ly + u * 4.1, u * 2.4, u * 0.8, '#263a4f');
+      interactiveSpots.lantern = { x: lx, y: ly + u * 2.6, r: u * 5 };
+
+      ctx.globalAlpha = alpha * 0.24;
+      pxRect(orangeX - catScale * 2.5, groundY + u * 1.5, catScale * 5, catScale * 3, '#f5a654');
+      pxRect(cowX - catScale * 2.5, groundY + u * 1.5, catScale * 5, catScale * 3, '#eef5ff');
+      pxRect(treeX - u * 4, groundY + u, u * 8, u * 6, '#38e8ff');
+
+      ctx.restore();
+    }
+
+    function drawPixelStar(cx, cy, s, color, glow = 16) {
+      ctx.save();
+      ctx.shadowColor = color;
+      ctx.shadowBlur = glow;
+      pxRect(cx - s * 2.5, cy - s * 0.5, s * 5, s, color);
+      pxRect(cx - s * 0.5, cy - s * 2.5, s, s * 5, color);
+      pxRect(cx - s * 1.5, cy - s * 1.5, s * 3, s * 3, '#ffffff');
+      ctx.restore();
+    }
+
+    /* =====================================================================
+       INTERACCIÓN
+       ===================================================================== */
+    function showCatBubble(x, y, text) {
+      catBubble.textContent = text;
+      catBubble.style.left = `${Math.max(120, Math.min(W - 120, x))}px`;
+      catBubble.style.top = `${Math.max(90, y - 34)}px`;
+      catBubble.classList.add('show');
+      clearTimeout(catBubbleTimer);
+      catBubbleTimer = setTimeout(() => catBubble.classList.remove('show'), 2900);
+    }
+
+    function interactCat(which) {
+      const isOrange = which === 'orange';
+      const st = catState[which];
+      const spot = isOrange ? interactiveSpots.orangeCat : interactiveSpots.cowCat;
+      const cfg = isOrange ? CONFIG.gatitos.naranja : CONFIG.gatitos.vaca;
+
+      st.bounce = 1;
+      st.lastTouch = performance.now();
+      playMeow(isOrange);
+
+      const palette = isOrange
+        ? ['#ff9fb2', '#f5a654', '#ffe89e', '#ffffff']
+        : ['#ff9fb2', '#7df9ff', '#38e8ff', '#ffffff'];
+      spawnHeartBurst(spot.x, spot.y - 10, 7, palette);
+
+      const other = isOrange ? catState.cow : catState.orange;
+      if (Math.abs(st.lastTouch - other.lastTouch) < 6000) {
+        const midX = (interactiveSpots.orangeCat.x + interactiveSpots.cowCat.x) / 2;
+        const midY = (interactiveSpots.orangeCat.y + interactiveSpots.cowCat.y) / 2 - 16;
+        spawnHeartBurst(midX, midY, 10, ['#ff7aa2', '#ffccd5', '#38e8ff']);
+      }
+
+      const msg = cfg.mensajes[st.msgIdx % cfg.mensajes.length];
+      st.msgIdx++;
+      showCatBubble(spot.x, spot.y, msg);
+    }
+
+    function getHitAt(clientX, clientY) {
+      const m = getMoonBox(camPos);
+      const hitMoon = (
+        clientX >= m.x - 20 &&
+        clientX <= m.x + m.size + 20 &&
+        clientY >= Math.max(0, m.y) - 10 &&
+        clientY <= m.y + m.size + 22
+      );
+      if (hitMoon) return 'moon';
+
+      if (targetScene === 1) {
+        const s = interactiveSpots;
+        if (s.orangeCat && Math.hypot(clientX - s.orangeCat.x, clientY - s.orangeCat.y) < s.orangeCat.r) return 'orangeCat';
+        if (s.cowCat && Math.hypot(clientX - s.cowCat.x, clientY - s.cowCat.y) < s.cowCat.r) return 'cowCat';
+        if (s.lantern && Math.hypot(clientX - s.lantern.x, clientY - s.lantern.y) < s.lantern.r) return 'lantern';
+        if (s.tree && Math.hypot(clientX - s.tree.x, clientY - s.tree.y) < s.tree.r) return 'tree';
+      }
+
+      if (targetScene === 2) {
+        for (let i = 0; i < starDefs.length; i++) {
+          const sx = starDefs[i].rx * W;
+          const sy = starDefs[i].ry * H;
+          if (Math.hypot(clientX - sx, clientY - sy) < 34) return `star:${i}`;
+        }
+      }
+      return null;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      canvas.style.cursor = getHitAt(e.clientX, e.clientY) ? 'pointer' : 'default';
+    });
+
+    canvas.addEventListener('click', (e) => {
+      if (document.querySelector('.modal-backdrop.open')) return;
+      const hit = getHitAt(e.clientX, e.clientY);
+
+      if (hit === 'moon') {
+        handleMoonInteract();
+        return;
+      }
+      if (hit === 'orangeCat') return interactCat('orange');
+      if (hit === 'cowCat') return interactCat('cow');
+      if (hit === 'lantern') {
+        spawnHeartBurst(interactiveSpots.lantern.x, interactiveSpots.lantern.y, 9);
+        playTone(880, 1.3, 0.06);
+        return;
+      }
+      if (hit === 'tree') {
+        spawnHeartBurst(interactiveSpots.tree.x, interactiveSpots.tree.y, 12);
+        playTone(659.25, 1.5, 0.06);
+        return;
+      }
+      if (hit && hit.startsWith('star:')) {
+        const idx = Number(hit.split(':')[1]);
+        spawnHeartBurst(starDefs[idx].rx * W, starDefs[idx].ry * H, 8);
+        openStarNote(idx);
+        return;
+      }
+      if (targetScene < 2) {
+        ripples.push({ x: e.clientX, y: Math.max(H * 0.72, e.clientY), w: 8, life: 1 });
+      }
+    });
+
+    // Easter egg marca de agua
+    const wmBadge = document.getElementById('watermark-badge');
+    const wmTooltip = document.getElementById('watermark-tooltip');
+    let wmTooltipTimer = null;
+    wmBadge.addEventListener('click', () => {
+      const rect = wmBadge.getBoundingClientRect();
+      spawnHeartBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 12);
+      if (audioOn) {
+        playTone(783.99, 1.1, 0.055);
+        setTimeout(() => playTone(1046.5, 1.3, 0.045), 90);
+      }
+      wmTooltip.classList.add('show');
+      clearTimeout(wmTooltipTimer);
+      wmTooltipTimer = setTimeout(() => wmTooltip.classList.remove('show'), 2800);
+    });
+
+    /* Modales */
+    const starModal = document.getElementById('star-modal');
+    const moonModal = document.getElementById('moon-modal');
+    const moonBookCard = document.getElementById('moon-book-card');
+    const toast = document.getElementById('mc-toast');
+    let toastTimer = null;
+
+    function showToast(meta) {
+      document.getElementById('mc-toast-icon').innerHTML = PIXEL_ICONS[meta.icono] || PIXEL_ICONS.star;
+      document.getElementById('mc-toast-sub').textContent = meta.titulo;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    function openStarNote(idx) {
+      currentStarIdx = idx;
+      const meta = CONFIG.stars[idx];
+      const isNew = !discovered.has(idx);
+      discovered.add(idx);
+      hudCounter.textContent = `${discovered.size} / 12`;
+
+      document.getElementById('note-icon-box').innerHTML = PIXEL_ICONS[meta.icono] || PIXEL_ICONS.star;
+      document.getElementById('note-meta-tag').textContent = `META #${idx + 1} DE 12`;
+      document.getElementById('note-title').textContent = meta.titulo;
+      document.getElementById('note-body').textContent = meta.mensaje;
+      starModal.classList.add('open');
+
+      playTone(pentatonic[idx % pentatonic.length], 1.6, 0.08);
+      if (isNew) {
+        setTimeout(() => playTone(1046.5, 0.9, 0.05), 110);
+        showToast(meta);
+      }
+    }
+
+    document.getElementById('btn-prev-star').addEventListener('click', () => openStarNote((currentStarIdx - 1 + CONFIG.stars.length) % CONFIG.stars.length));
+    document.getElementById('btn-next-star').addEventListener('click', () => openStarNote((currentStarIdx + 1) % CONFIG.stars.length));
+    document.getElementById('btn-close-star').addEventListener('click', () => starModal.classList.remove('open'));
+    starModal.addEventListener('click', (e) => { if (e.target === starModal) starModal.classList.remove('open'); });
+
+    let paragraphTimers = [];
+    const btnShowAll = document.getElementById('btn-show-all-text');
+    function openMoonBook() {
+      moonModal.classList.add('open');
+      [261.63, 329.63, 392.0, 523.25].forEach((f, i) => setTimeout(() => playTone(f, 2.6, 0.05), i * 130));
+      const paras = bookParagraphsEl.querySelectorAll('.book-paragraph');
+      paragraphTimers.forEach(clearTimeout);
+      paragraphTimers = [];
+      paras.forEach(p => p.classList.remove('visible'));
+      btnShowAll.style.display = 'inline-block';
+      paras.forEach((p, i) => {
+        const tId = setTimeout(() => {
+          p.classList.add('visible');
+          if (i === paras.length - 1) btnShowAll.style.display = 'none';
+        }, 160 + i * 260);
+        paragraphTimers.push(tId);
+      });
+    }
+    btnShowAll.addEventListener('click', () => {
+      paragraphTimers.forEach(clearTimeout);
+      bookParagraphsEl.querySelectorAll('.book-paragraph').forEach(p => p.classList.add('visible'));
+      btnShowAll.style.display = 'none';
+    });
+    const btnToggleFont = document.getElementById('btn-toggle-font');
+    btnToggleFont.addEventListener('click', () => {
+      const classic = moonBookCard.classList.toggle('classic-font');
+      btnToggleFont.textContent = classic ? 'Letra pixel' : 'Letra clásica';
+    });
+    function closeMoon() {
+      moonModal.classList.remove('open');
+      for (let i = 0; i < 18; i++) {
+        spawnHeartBurst(W * (0.2 + Math.random() * 0.6), H * (0.25 + Math.random() * 0.4), 2);
+      }
+    }
+    document.getElementById('btn-close-moon').addEventListener('click', closeMoon);
+    moonModal.addEventListener('click', (e) => { if (e.target === moonModal) closeMoon(); });
+
+    /* Bucle principal 60 FPS */
+    function loop(now) {
+      const t = now * 0.001;
+      camPos += (targetScene - camPos) * 0.065;
+      if (camPos > 0.4 && treeGrowth < 1) treeGrowth = Math.min(1, treeGrowth + 0.009);
+
+      catState.orange.bounce = Math.max(0, catState.orange.bounce - 0.045);
+      catState.cow.bounce = Math.max(0, catState.cow.bounce - 0.045);
+
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#040712');
+      bg.addColorStop(0.55, '#060c1d');
+      bg.addColorStop(1, '#081126');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const benchAlpha = Math.max(0, 1 - Math.abs(camPos - 1) * 1.15);
+      const skyAlpha = Math.max(0, (camPos - 1.2) / 0.8);
+      const rainAlpha = Math.max(0.16, 1 - skyAlpha * 0.82);
+
+      if (camPos > 0.65) {
+        ctx.save();
+        ctx.globalAlpha = 0.09 * Math.min(1, camPos - 0.65);
+        voxelClouds.forEach(cl => {
+          cl.x += cl.spd;
+          if (cl.x > W + 40) cl.x = -cl.w - 20;
+          pxRect(cl.x, cl.y, cl.w, cl.h, '#38e8ff');
+        });
+        ctx.restore();
+      }
+
+      bgStars.forEach(st => {
+        const tw = 0.35 + 0.65 * Math.sin(t * st.sp + st.ph);
+        ctx.fillStyle = `rgba(238, 245, 255, ${tw * (0.28 + skyAlpha * 0.65)})`;
+        ctx.fillRect(Math.round(st.x), Math.round(st.y), st.sz, st.sz);
+      });
+
+      drawMinecraftMoon(camPos, t);
+
+      // Posicionar el ÚNICO indicador "Toca la luna" justo debajo de la luna en todas las escenas
+      const m = getMoonBox(camPos);
+      moonHintBtn.style.top = `${Math.max(58, m.y + m.size + 10)}px`;
+      moonHintBtn.classList.toggle('visible', !document.querySelector('.modal-backdrop.open'));
+
+      if (skyAlpha > 0.01) {
+        if (discovered.size > 1) {
+          const arr = Array.from(discovered).sort((a, b) => a - b);
+          ctx.save();
+          ctx.globalAlpha = skyAlpha * 0.42;
+          ctx.strokeStyle = '#7df9ff';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 6]);
+          ctx.beginPath();
+          arr.forEach((idx, i) => {
+            const sx = starDefs[idx].rx * W;
+            const sy = starDefs[idx].ry * H;
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        starDefs.forEach((s, i) => {
+          const sx = s.rx * W;
+          const sy = s.ry * H;
+          const found = discovered.has(i);
+          const pulse = 1 + 0.14 * Math.sin(t * 2.5 + i * 0.8);
+          ctx.save();
+          ctx.globalAlpha = skyAlpha;
+          drawPixelStar(sx, sy, 4 * s.sz * pulse, found ? '#ffe89e' : '#7df9ff', found ? 20 : 14);
+          ctx.restore();
+        });
+
+        ctx.save();
+        ctx.globalAlpha = skyAlpha * 0.85;
+        drawVoxelTree(Math.round(W * 0.5), H + 110, 1, t);
+        ctx.restore();
+      }
+
+      if (skyAlpha > 0.3 && Math.random() < 0.012) {
+        meteors.push({ x: Math.random() * W * 1.1, y: Math.random() * H * 0.35, vx: -6 - Math.random() * 4, vy: 3.5 + Math.random() * 2.5, life: 1 });
+      }
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const mt = meteors[i];
+        mt.x += mt.vx;
+        mt.y += mt.vy;
+        mt.life -= 0.018;
+        if (mt.life <= 0) { meteors.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = mt.life;
+        pxRect(mt.x, mt.y, 4, 4, '#ffffff');
+        pxRect(mt.x + 6, mt.y - 4, 3, 3, '#7df9ff');
+        pxRect(mt.x + 12, mt.y - 8, 2, 2, '#38e8ff');
+        ctx.restore();
+      }
+
+      const groundY = Math.round(H * 0.78);
+      if (benchAlpha > 0.01) drawBenchScene(groundY, benchAlpha, t);
+
+      ctx.save();
+      ctx.globalAlpha = rainAlpha;
+      rainDrops.forEach(d => {
+        d.x -= d.spd * 0.16;
+        d.y += d.spd;
+        if (d.y > (benchAlpha > 0.25 ? groundY : H)) {
+          if (Math.random() < 0.28 && skyAlpha < 0.4) {
+            ripples.push({
+              x: d.x,
+              y: benchAlpha > 0.25 ? groundY + Math.random() * (H - groundY - 20) : H - 20 - Math.random() * 90,
+              w: 4,
+              life: 0.9
+            });
+          }
+          d.y = -d.len;
+          d.x = Math.random() * (W + 80);
+        }
+        pxRect(d.x, d.y, d.px, d.len, '#38e8ff');
+        pxRect(d.x, d.y + d.len - 4, d.px, 4, '#7df9ff');
+      });
+      ctx.restore();
+
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.w += 2.1;
+        rp.life -= 0.025;
+        if (rp.life <= 0) { ripples.splice(i, 1); continue; }
+        ctx.save();
+        ctx.strokeStyle = `rgba(125, 249, 255, ${rp.life})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(Math.round(rp.x - rp.w / 2), Math.round(rp.y - rp.w * 0.14), Math.round(rp.w), Math.round(rp.w * 0.28));
+        ctx.restore();
+      }
+
+      for (let i = burstHearts.length - 1; i >= 0; i--) {
+        const h = burstHearts[i];
+        h.x += h.vx;
+        h.y += h.vy;
+        h.life -= 0.015;
+        if (h.life <= 0) { burstHearts.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = h.life;
+        drawPixelHeart(h.x, h.y, h.s, h.color);
+        ctx.restore();
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    resize();
+    setScene(1);
+    window.addEventListener('load', () => {
+      setTimeout(() => canvas.classList.add('focused'), 280);
+    });
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
